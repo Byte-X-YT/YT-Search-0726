@@ -1,73 +1,165 @@
+/**
+ * SearchUI Klasse
+ * Verwaltet die DOM-Manipulation und Event-Handling
+ */
 class SearchUI {
   constructor(config = {}) {
-    this.searchEngine = new SearchEngine(config);
-    this.resultsContainer = document.getElementById('results');
+    this.engine = new SearchEngine(config);
+    this.isSearching = false;
+
+    // DOM-Elemente speichern
     this.searchInput = document.getElementById('search-input');
-    this.searchButton = document.getElementById('search-button');
+    this.searchBtn = document.getElementById('search-btn');
+    this.resultsContainer = document.getElementById('results-container');
+    this.loadingSpinner = document.getElementById('loading');
+    this.errorMessage = document.getElementById('error-message');
 
-    this.init();
+    // Event-Listener registrieren
+    this.setupEventListeners();
   }
 
-  init() {
-    if (this.searchButton) {
-      this.searchButton.addEventListener('click', () => this.handleSearch());
-    }
+  /**
+   * Registriert alle Event-Listener
+   */
+  setupEventListeners() {
+    // Suchen bei Button-Klick
+    this.searchBtn.addEventListener('click', () => this.handleSearch());
 
-    if (this.searchInput) {
-      this.searchInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-          this.handleSearch();
-        }
-      });
-    }
+    // Suchen bei Enter-Taste
+    this.searchInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        this.handleSearch();
+      }
+    });
   }
 
+  /**
+   * Verwaltet den Suchprozess
+   */
   async handleSearch() {
     const query = this.searchInput.value.trim();
 
+    // Validierung
     if (!query) {
-      this.resultsContainer.innerHTML =
-        '<p class="error">Bitte gib einen Suchbegriff ein.</p>';
+      this.showError('Bitte geben Sie einen Suchbegriff ein');
       return;
     }
 
-    this.resultsContainer.innerHTML = '<p class="loading">Suche läuft...</p>';
+    // Doppelte Anfragen verhindern
+    if (this.isSearching) return;
 
-    const results = await this.searchEngine.search(query);
-    this.displayResults(results, query);
+    this.isSearching = true;
+    this.showLoading();
+    this.clearError();
+
+    try {
+      // Suche starten
+      const results = await this.engine.search(query);
+
+      // Ergebnisse anzeigen
+      this.displayResults(results, query);
+    } catch (error) {
+      console.error('Fehler bei der Suche:', error);
+      this.showError('Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.');
+    } finally {
+      this.isSearching = false;
+      this.hideLoading();
+    }
   }
 
+  /**
+   * Zeigt die Suchergebnisse an
+   * @param {Array} results - Array von Suchergebnissen
+   * @param {string} query - Der ursprüngliche Suchbegriff
+   */
   displayResults(results, query) {
+    this.resultsContainer.innerHTML = '';
+
+    // Keine Ergebnisse?
     if (results.length === 0) {
-      this.resultsContainer.innerHTML =
-        `<p class="no-results">Keine Ergebnisse für "${query}" gefunden.</p>`;
+      this.resultsContainer.innerHTML = `
+        <div class="no-results">
+          <p>Keine Ergebnisse für "<strong>${this.escapeHtml(query)}</strong>" gefunden.</p>
+        </div>
+      `;
       return;
     }
 
-    let html = `<p class="result-count">Gefunden: ${results.length} Ergebnisse</p>`;
-    html += '<ul class="result-list">';
-
-    results.forEach(result => {
-      html += `
-        <li class="result-item">
-          <a href="${result.url}" target="_blank" class="result-title">
+    // Ergebnis-HTML generieren
+    const resultsHtml = results
+      .map(
+        (result, index) => `
+        <div class="result-item" style="animation-delay: ${index * 0.1}s">
+          <a href="${this.escapeHtml(result.url)}" target="_blank" class="result-title">
             ${this.escapeHtml(result.title)}
           </a>
+          <p class="result-url">${this.escapeHtml(result.url)}</p>
           <p class="result-snippet">${this.escapeHtml(result.snippet)}</p>
-          <a href="${result.url}" target="_blank" class="result-url">
-            ${result.url}
-          </a>
-        </li>
-      `;
-    });
+        </div>
+      `
+      )
+      .join('');
 
-    html += '</ul>';
-    this.resultsContainer.innerHTML = html;
+    this.resultsContainer.innerHTML = resultsHtml;
   }
 
+  /**
+   * Zeigt den Loading-Spinner
+   */
+  showLoading() {
+    if (this.loadingSpinner) {
+      this.loadingSpinner.style.display = 'block';
+    }
+  }
+
+  /**
+   * Versteckt den Loading-Spinner
+   */
+  hideLoading() {
+    if (this.loadingSpinner) {
+      this.loadingSpinner.style.display = 'none';
+    }
+  }
+
+  /**
+   * Zeigt eine Fehlermeldung
+   * @param {string} message - Die Fehlermeldung
+   */
+  showError(message) {
+    if (this.errorMessage) {
+      this.errorMessage.textContent = message;
+      this.errorMessage.style.display = 'block';
+    }
+  }
+
+  /**
+   * Löscht die Fehlermeldung
+   */
+  clearError() {
+    if (this.errorMessage) {
+      this.errorMessage.style.display = 'none';
+      this.errorMessage.textContent = '';
+    }
+  }
+
+  /**
+   * Escaped HTML-Sonderzeichen für Sicherheit
+   * @param {string} text - Der zu escapeende Text
+   * @returns {string} Der geeescapte Text
+   */
   escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    const map = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;'
+    };
+    return text.replace(/[&<>"']/g, (m) => map[m]);
   }
 }
+
+// UI initialisieren, wenn das DOM fertig ist
+document.addEventListener('DOMContentLoaded', () => {
+  new SearchUI({ provider: 'searx' });
+});
