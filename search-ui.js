@@ -1,4 +1,18 @@
 /**
+ * SearchEngine Klasse
+ * Wrapper für die Such-Funktion
+ */
+class SearchEngine {
+  constructor(config = {}) {
+    this.config = config;
+  }
+
+  async search(query) {
+    return search(query);
+  }
+}
+
+/**
  * SearchUI Klasse
  * Verwaltet die DOM-Manipulation und Event-Handling
  */
@@ -15,7 +29,9 @@ class SearchUI {
     this.errorMessage = document.getElementById('error-message');
 
     // Event-Listener registrieren
-    this.setupEventListeners();
+    if (this.searchBtn && this.searchInput) {
+      this.setupEventListeners();
+    }
   }
 
   /**
@@ -76,7 +92,7 @@ class SearchUI {
     this.resultsContainer.innerHTML = '';
 
     // Keine Ergebnisse?
-    if (results.length === 0) {
+    if (!results || results.length === 0) {
       this.resultsContainer.innerHTML = `
         <div class="no-results">
           <p>Keine Ergebnisse für "<strong>${this.escapeHtml(query)}</strong>" gefunden.</p>
