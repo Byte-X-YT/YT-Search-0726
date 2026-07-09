@@ -5,12 +5,13 @@ async function search(query) {
   }
 
   try {
-    const apiUrl = 'https://searx.info/api/search';
+    // Use DuckDuckGo API - CORS-friendly and works from browsers
+    const apiUrl = 'https://api.duckduckgo.com/';
 
     const params = new URLSearchParams({
       q: query,
       format: 'json',
-      language: 'de'
+      no_html: 1
     });
 
     const response = await fetch(`${apiUrl}?${params.toString()}`);
@@ -21,12 +22,32 @@ async function search(query) {
 
     const data = await response.json();
     
-    // Extrahiere die results aus der API-Response
-    return (data.results || []).map(result => ({
-      title: result.title || '',
-      url: result.url || '',
-      snippet: result.content || ''
-    }));
+    // Transform DuckDuckGo results to our format
+    const results = [];
+    
+    // Add abstract result if available
+    if (data.AbstractText && data.AbstractURL) {
+      results.push({
+        title: data.Heading || query,
+        url: data.AbstractURL,
+        snippet: data.AbstractText
+      });
+    }
+    
+    // Add related topics
+    if (data.RelatedTopics && Array.isArray(data.RelatedTopics)) {
+      data.RelatedTopics.slice(0, 8).forEach(topic => {
+        if (topic.FirstURL && topic.Text) {
+          results.push({
+            title: topic.Text.split(' - ')[0] || 'Result',
+            url: topic.FirstURL,
+            snippet: topic.Text || ''
+          });
+        }
+      });
+    }
+    
+    return results.length > 0 ? results : [];
   } catch (error) {
     console.error('Suchfehler:', error);
     return [];
