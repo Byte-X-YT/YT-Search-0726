@@ -5,7 +5,6 @@ async function search(query) {
   }
 
   try {
-    const proxyUrl = 'https://cors-anywhere.herokuapp.com/';
     const apiUrl = 'https://searx.info/api/search';
 
     const params = new URLSearchParams({
@@ -14,14 +13,20 @@ async function search(query) {
       language: 'de'
     });
 
-    const response = await fetch(`${proxyUrl}${apiUrl}?${params.toString()}`);
+    const response = await fetch(`${apiUrl}?${params.toString()}`);
 
     if (!response.ok) {
       throw new Error(`API-Fehler: ${response.status}`);
     }
 
     const data = await response.json();
-    return data;
+    
+    // Extrahiere die results aus der API-Response
+    return (data.results || []).map(result => ({
+      title: result.title || '',
+      url: result.url || '',
+      snippet: result.content || ''
+    }));
   } catch (error) {
     console.error('Suchfehler:', error);
     return [];
