@@ -5,16 +5,23 @@ async function search(query) {
   }
 
   try {
-    // Use DuckDuckGo API - CORS-friendly and works from browsers
-    const apiUrl = 'https://api.duckduckgo.com/';
-
+    // Use Searx API with CORS proxy to bypass CORS restrictions
+    const corsProxy = 'https://cors-anywhere.herokuapp.com/';
+    const searxApi = 'https://searx.info/api/search';
+    
     const params = new URLSearchParams({
       q: query,
       format: 'json',
-      no_html: 1
+      language: 'de'
     });
 
-    const response = await fetch(`${apiUrl}?${params.toString()}`);
+    // First try with CORS proxy
+    const response = await fetch(`${corsProxy}${searxApi}?${params.toString()}`, {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'Mozilla/5.0'
+      }
+    });
 
     if (!response.ok) {
       throw new Error(`API-Fehler: ${response.status}`);
@@ -22,34 +29,35 @@ async function search(query) {
 
     const data = await response.json();
     
-    // Transform DuckDuckGo results to our format
-    const results = [];
-    
-    // Add abstract result if available
-    if (data.AbstractText && data.AbstractURL) {
-      results.push({
-        title: data.Heading || query,
-        url: data.AbstractURL,
-        snippet: data.AbstractText
-      });
-    }
-    
-    // Add related topics
-    if (data.RelatedTopics && Array.isArray(data.RelatedTopics)) {
-      data.RelatedTopics.slice(0, 8).forEach(topic => {
-        if (topic.FirstURL && topic.Text) {
-          results.push({
-            title: topic.Text.split(' - ')[0] || 'Result',
-            url: topic.FirstURL,
-            snippet: topic.Text || ''
-          });
-        }
-      });
-    }
-    
-    return results.length > 0 ? results : [];
+    // Extract results from Searx API response
+    return (data.results || []).map(result => ({
+      title: result.title || '',
+      url: result.url || '',
+      snippet: result.content || ''
+    }));
   } catch (error) {
     console.error('Suchfehler:', error);
+    // Fallback: Try direct Searx without proxy (may fail due to CORS)
+    try {
+      const params = new URLSearchParams({
+        q: query,
+        format: 'json',
+        language: 'de'
+      });
+      
+      const response = await fetch(`https://searx.info/api/search?${params.toString()}`);
+      if (response.ok) {
+        const data = await response.json();
+        return (data.results || []).map(result => ({
+          title: result.title || '',
+          url: result.url || '',
+          snippet: result.content || ''
+        }));
+      }
+    } catch (fallbackError) {
+      console.error('Fallback search auch fehlgeschlagen:', fallbackError);
+    }
+    
     return [];
   }
 }
