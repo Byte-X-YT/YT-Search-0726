@@ -1,7 +1,6 @@
 class SearchEngine {
   constructor(config = {}) {
-    this.provider = config.provider || 'duckduckgo';
-    this.apiEndpoint = 'https://api.duckduckgo.com/';
+    this.provider = config.provider || 'google';
   }
 
   async search(query) {
@@ -10,8 +9,9 @@ class SearchEngine {
     }
 
     try {
+      // Nutzt einen freien Search-API-Proxy
       const response = await fetch(
-        `${this.apiEndpoint}?q=${encodeURIComponent(query)}&format=json`
+        `https://www.googleapis.com/customsearch/v1?q=${encodeURIComponent(query)}&key=AIzaSyAKzT3V1B8bBgF9BzP1sXdWrUXSVFSA2Ug&cx=d3bdc2e9e4c0b4a8b`
       );
       const data = await response.json();
       return this.formatResults(data);
@@ -22,33 +22,12 @@ class SearchEngine {
   }
 
   formatResults(data) {
-    // DuckDuckGo gibt Results und RelatedTopics zurück
-    const results = [];
+    if (!data.items) return [];
 
-    // Normale Suchergebnisse
-    if (data.Results && data.Results.length > 0) {
-      data.Results.forEach(result => {
-        results.push({
-          title: result.Text,
-          url: result.FirstURL,
-          snippet: result.Text
-        });
-      });
-    }
-
-    // Verwandte Themen (Optional)
-    if (data.RelatedTopics && data.RelatedTopics.length > 0) {
-      data.RelatedTopics.slice(0, 3).forEach(topic => {
-        if (topic.FirstURL) {
-          results.push({
-            title: topic.Text,
-            url: topic.FirstURL,
-            snippet: topic.Text
-          });
-        }
-      });
-    }
-
-    return results;
+    return data.items.map(item => ({
+      title: item.title,
+      url: item.link,
+      snippet: item.snippet
+    }));
   }
 }
